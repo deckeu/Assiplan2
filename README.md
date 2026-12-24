@@ -1,4 +1,4 @@
-# Mudflap
+# Assiplan2
 
 Internet speed test for Linux, Windows and Android. While it runs, a video plays in a portal inside the gauge: 1× at 100 Mbps down and 1× at 30 Mbps up, sound included. The portal shuts when the test ends.
 

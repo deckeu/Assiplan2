@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Mudflap</string>
-    <string name="title_activity_main">Mudflap</string>
+    <string name="app_name">Assiplan2</string>
+    <string name="title_activity_main">Assiplan2</string>
     <string name="package_name">app.mudflap.speed</string>
     <string name="custom_url_scheme">app.mudflap.speed</string>
 </resources>
