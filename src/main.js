@@ -4,7 +4,7 @@ import '@fontsource/barlow-condensed/700.css';
 import './style.css';
 import { drawGauge, COLORS } from './gauge.js';
 import { Buggy } from './buggy.js';
-import { VideoClip, builtInClip, BUNDLED, NO_ALPHA, loadClip, saveClip, saveSettings, deleteClip } from './clip.js';
+import { VideoClip, builtInClip, builtInUpload, BUNDLED, NO_ALPHA, loadClip, saveClip, saveSettings, deleteClip } from './clip.js';
 import { makeCutout, seek } from './cutout.js';
 
 const ONE_X = { down: 100, up: 30 }; // Mbps at which the clip plays at normal speed
@@ -13,8 +13,8 @@ const fmt = v => v >= 100 ? Math.round(v).toString() : v.toFixed(1);
 
 /* ---------- gauge loop ---------- */
 const canvas = $('gauge'), ctx = canvas.getContext('2d');
-// clip: the chosen one. golf: the built-in one, loaded too when the chosen clip only plays during upload.
-let clip = null, golf = null, active = null, worker = null, phase = 'idle', playing = false, ending = false;
+// clip: the chosen one. extra: a second clip that takes over for one phase, extraPhase.
+let clip = null, extra = null, extraPhase = null, active = null, worker = null, phase = 'idle', playing = false, ending = false;
 let target = 0, shown = 0, open = 0, spin = 0, prev = 0, wake = null;
 // Proportional up to 1×, then a gentler curve: 4.5 times the 1× speed (450 Mbps down) plays at 3×.
 const CURVE = Math.log(3) / Math.log(4.5);
@@ -41,7 +41,7 @@ function setPhase(p) {
   $('phase').textContent = { ping: 'Checking ping', down: 'Download', up: 'Upload' }[p];
   $('phase').style.color = COLORS[p];
   if (!ONE_X[p]) return;
-  const next = p === 'down' && golf ? golf : clip;
+  const next = extra && p === extraPhase ? extra : clip;
   if (playing && next === active) return;
   if (playing) { active.stop(); open = 0; } // the portal opens again on the other clip
   active = next; playing = true; active.start();
@@ -92,7 +92,7 @@ function start() {
   };
   worker.postMessage({ skipCloudflare: Date.now() < +localStorage.getItem('cfPause') });
 }
-$('go').onclick = () => { if (!worker) { clip.unlock(); golf?.unlock(); } if (worker) { finish('Stopped'); $('num').textContent = '0.0'; } else start(); };
+$('go').onclick = () => { if (!worker) { clip.unlock(); extra?.unlock(); } if (worker) { finish('Stopped'); $('num').textContent = '0.0'; } else start(); };
 
 /* ---------- history ---------- */
 const readLog = () => { try { return JSON.parse(localStorage.getItem('log')) || []; } catch { return []; } };
@@ -113,21 +113,30 @@ $('closeLog').onclick = () => $('logDlg').close();
 let job = 0;
 const builtInCut = () => localStorage.getItem('builtInCut') !== 'no';
 const showCut = () => { $('cut').checked = clip.record.builtIn ? builtInCut() : clip.record.useCutout; };
-const BUILT_IN = BUNDLED ? 'Half a Golf (built in)' : 'Buggy (built in)';
-async function loadGolf(on) {
-  golf?.dispose(); golf = null;
-  if (on) golf = await builtInClip(builtInCut()).catch(e => { console.error('Built-in clip could not be loaded', e); return null; });
+const BUILT_IN = BUNDLED ? 'Half a Golf for download, Fantozzi for upload (built in)' : 'Buggy (built in)';
+// Built in: the Golf for download, Fantozzi for upload. A chosen video can also leave download to the Golf.
+async function loadExtra(record) {
+  extra?.dispose(); extra = null;
+  if (record ? !record.uploadOnly : !BUNDLED) return;
+  extraPhase = record ? 'down' : 'up';
+  extra = await (record ? builtInClip(builtInCut()) : builtInUpload())
+    .catch(e => { console.error('Built-in clip could not be loaded', e); return null; });
 }
-async function use(record) {
-  closePortal();
+// Clip changes run one at a time, in the order they were made.
+let queue = Promise.resolve();
+const inTurn = job => queue = queue.catch(() => {}).then(async () => {
+  $('go').disabled = true;
+  try { closePortal(); return await job(); } finally { $('go').disabled = !clip; }
+});
+const use = record => inTurn(async () => {
   const next = record ? await new VideoClip(record).ready() : await builtInClip(builtInCut());
-  clip?.dispose(); clip = next; await loadGolf(record?.uploadOnly); $('go').disabled = false;
+  clip?.dispose(); clip = next; await loadExtra(record);
   $('clipName').textContent = record ? record.name : BUILT_IN;
   $('reset').hidden = $('endRow').hidden = $('upRow').hidden = !record;
   $('uploadOnly').checked = !!record?.uploadOnly;
   $('ending').value = record?.ending || 0;
   showCut();
-}
+});
 const busy = on => { $('pick').disabled = $('reset').disabled = $('cut').disabled = on; $('prog').hidden = !on; $('closeClip').textContent = on ? 'Cancel' : 'Close'; };
 
 async function importClip(blob, name, useCutout) {
@@ -172,9 +181,8 @@ $('cut').onchange = async () => {
 $('uploadOnly').onchange = async () => {
   const r = clip?.record; if (!r || r.builtIn) return;
   r.uploadOnly = $('uploadOnly').checked;
-  $('uploadOnly').disabled = $('go').disabled = true;
-  try { closePortal(); await loadGolf(r.uploadOnly); await saveSettings(r); }
-  finally { $('uploadOnly').disabled = $('go').disabled = false; }
+  $('uploadOnly').disabled = true;
+  try { await inTurn(() => loadExtra(r)); await saveSettings(r); } finally { $('uploadOnly').disabled = false; }
 };
 $('ending').onchange = async () => {
   const r = clip?.record; if (!r || r.builtIn) return;

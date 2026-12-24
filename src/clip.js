@@ -153,6 +153,13 @@ export async function builtInClip(cutout) {
   return new VideoClip({ blob: await r.blob(), builtIn: true, prepared: cutout }).ready();
 }
 
+// Shipped for the upload half. Its last 1.9 seconds ("Poi spiego") close every completed test.
+export async function builtInUpload() {
+  const r = await fetch(new URL(NO_ALPHA ? 'upload.mp4' : 'clip/upload.webm', document.baseURI));
+  if (!r.ok) throw new Error(`Built-in upload clip missing (${r.status})`);
+  return new VideoClip({ blob: await r.blob(), builtIn: true, ending: 1.9 }).ready();
+}
+
 const db = () => new Promise((res, rej) => {
   const q = indexedDB.open('mudflap', 1);
   q.onupgradeneeded = () => q.result.createObjectStore('kv');

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { existsSync, cpSync } from 'node:fs';
-// Optional built-in clip: public/clip/cutout.webm (transparent) and full.webm. Without them the buggy is used.
-const bundledClip = existsSync('public/clip/cutout.webm') && existsSync('public/clip/full.webm');
+// Optional built-in clip: public/clip/cutout.webm (transparent), full.webm and upload.webm. Without them the buggy is used.
+const bundledClip = existsSync('public/clip/cutout.webm') && existsSync('public/clip/full.webm') && existsSync('public/clip/upload.webm');
 const SITE = 'https://deckeu.github.io/Assiplan2/';
 const about = 'Free internet speed test. The faster your connection, the faster half a Golf drives.';
 // `vite build --mode web` makes the website: search and sharing details, plus the files in web/.
