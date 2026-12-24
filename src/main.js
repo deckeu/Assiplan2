@@ -4,7 +4,7 @@ import '@fontsource/barlow-condensed/700.css';
 import './style.css';
 import { drawGauge, COLORS } from './gauge.js';
 import { Buggy } from './buggy.js';
-import { VideoClip, builtInClip, builtInUpload, BUNDLED, NO_ALPHA, loadClip, saveClip, saveSettings, deleteClip } from './clip.js';
+import { VideoClip, builtInClip, builtInUpload, BUNDLED, NO_ALPHA, loadClip, saveClip, saveSettings, deleteClip, stats } from './clip.js';
 import { makeCutout, seek } from './cutout.js';
 
 const ONE_X = { down: 100, up: 30 }; // Mbps at which the clip plays at normal speed
@@ -193,6 +193,25 @@ $('ending').onchange = async () => {
 };
 $('clipDlg').onclose = () => { if (!$('prog').hidden) { job++; busy(false); if (clip) showCut(); } };
 $('closeClip').onclick = () => $('clipDlg').close();
+// Add ?debug to the address to see why a clip stutters on a device that is not at hand.
+if (new URLSearchParams(location.search).has('debug')) {
+  const out = document.body.appendChild(document.createElement('pre'));
+  out.id = 'debug';
+  let frames = 0, slowest = 0, last = performance.now(), seen = -1, moved = last, freezes = 0, longest = 0, frozen = false;
+  const watch = now => {
+    frames++; slowest = Math.max(slowest, now - last); last = now;
+    const t = playing ? active.video?.currentTime : null;
+    if (t == null || t !== seen) { seen = t; moved = now; frozen = false; }
+    else { longest = Math.max(longest, now - moved); if (now - moved > 250 && !frozen) { frozen = true; freezes++; } }
+    requestAnimationFrame(watch);
+  };
+  requestAnimationFrame(watch);
+  setInterval(() => {
+    const v = active?.video;
+    out.textContent = `clip ${v ? `${v.currentTime.toFixed(1)}s ${v.playbackRate.toFixed(2)}x ready ${v.readyState}${v.muted ? ' muted' : ''}` : '-'}\nfreezes ${freezes} longest ${Math.round(longest)} ms\nspeed changes ${stats.rates} waits ${stats.waits} stalls ${stats.stalls}\npauses ${stats.pauses} restarts ${stats.restarts} ${stats.refused}\nscreen ${frames} fps, slowest ${Math.round(slowest)} ms`;
+    frames = slowest = 0;
+  }, 1000);
+}
 $('site').hidden = !__WEBSITE__;
 $('phase').textContent = 'Loading the clip';
 $('reset').hidden = true; $('go').disabled = true; $('clipName').textContent = BUILT_IN;

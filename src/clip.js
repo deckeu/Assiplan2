@@ -3,6 +3,12 @@ import { Buggy } from './buggy.js';
 // Firefox silences video below 0.25×. Down there the sound plays through Web Audio instead.
 const SEPARATE_AUDIO = /firefox/i.test(navigator.userAgent), QUIET_BELOW = 0.3;
 
+// iPhones and Safari interrupt picture and sound at every speed change, so there it changes rarely and in clear steps.
+const APPLE = navigator.vendor.startsWith('Apple');
+const RATE_EVERY = APPLE ? 2000 : 330, RATE_STEP = APPLE ? 0.2 : 0.015;
+// Counters for the ?debug view.
+export const stats = { rates: 0, pauses: 0, waits: 0, stalls: 0, restarts: 0, refused: '' };
+
 class Soundtrack {
   constructor(buffer) { this.buffer = buffer; }
   unlock() { this.ctx ??= new AudioContext(); this.ctx.resume().catch(() => {}); }
@@ -33,6 +39,13 @@ export class VideoClip {
     this.record = record;
     this.video = Object.assign(document.createElement('video'), { src: URL.createObjectURL(record.blob), loop: true, playsInline: true, preload: 'auto' });
     this.time = 0;
+    // Safari can suspend a playing video that is not part of the page.
+    if (APPLE) {
+      Object.assign(this.video.style, { position: 'fixed', left: 0, top: 0, width: '2px', height: '2px', opacity: 0.01, pointerEvents: 'none' });
+      this.video.setAttribute('aria-hidden', 'true'); document.body.append(this.video);
+    }
+    for (const [event, key] of [['ratechange', 'rates'], ['pause', 'pauses'], ['waiting', 'waits'], ['stalled', 'stalls']])
+      this.video.addEventListener(event, () => stats[key]++);
     const cut = record.cutout;
     if (cut?.found) {
       this.maskCanvas = new OffscreenCanvas(cut.w, cut.h);
@@ -51,13 +64,13 @@ export class VideoClip {
   // Safari only allows sound later if this element was first played during the tap itself.
   unlock() {
     this.sound?.unlock();
-    if (navigator.vendor.startsWith('Apple')) { this.video.play().catch(() => {}); this.video.pause(); }
+    if (APPLE) { this.video.play().catch(() => {}); this.video.pause(); }
   }
   start() {
     const v = this.video;
     // Never seek here: Firefox freezes when a seek and a very slow speed meet at the start of playback.
-    this.setRate(0.5, true); this.stuck = 0; this.seen = -1;
-    v.play().catch(e => console.error('Clip could not start', e));
+    this.setRate(APPLE ? 1 : 0.5, true); this.stuck = 0; this.seen = -1;
+    v.play().catch(e => { stats.refused = e.name; console.error('Clip could not start', e); });
     if (v.requestVideoFrameCallback) {
       const onFrame = (_, m) => { this.time = m.mediaTime; this.frameCb = v.requestVideoFrameCallback(onFrame); };
       this.frameCb = v.requestVideoFrameCallback(onFrame);
@@ -68,7 +81,7 @@ export class VideoClip {
   setRate(r, force) {
     r = Math.min(16, Math.max(0.1, r));
     const v = this.video, now = performance.now();
-    if (!force && (now - (this.rateAt || 0) < 330 || Math.abs(r / v.playbackRate - 1) < 0.015)) return;
+    if (!force && (now - (this.rateAt || 0) < RATE_EVERY || Math.abs(r / v.playbackRate - 1) < RATE_STEP)) return;
     // The engine note drops when slower than 1×, but keeps its natural pitch above it.
     if (v.preservesPitch !== r > 1) v.preservesPitch = r > 1;
     v.playbackRate = r; this.rateAt = now;
@@ -94,7 +107,7 @@ export class VideoClip {
     this.endTimer = setTimeout(end, (v.duration - from) * 1000 + 5000); // never leave the portal open
   }
   stop() { clearTimeout(this.endTimer); this.closing = null; this.video.onended = null; this.video.loop = true; this.sound?.stop(); this.video.pause(); this.video.currentTime = 0; if (this.frameCb) this.video.cancelVideoFrameCallback(this.frameCb); }
-  dispose() { this.stop(); this.sound?.ctx?.close(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute('src'); this.video.load(); }
+  dispose() { this.stop(); this.sound?.ctx?.close(); this.video.remove(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute('src'); this.video.load(); }
   // Safety net: if the picture stops advancing for over a second, start it again at normal speed.
   tick(dt) {
     const v = this.video;
@@ -103,7 +116,7 @@ export class VideoClip {
     this.sound?.follow(v.currentTime);
     if (v.currentTime !== this.seen) { this.seen = v.currentTime; this.stuck = 0; return; }
     if ((this.stuck += dt) < 1.2) return;
-    this.stuck = 0; v.pause(); this.setRate(1, true);
+    this.stuck = 0; stats.restarts++; v.pause(); this.setRate(1, true);
     v.play().catch(e => console.error('Clip could not resume', e));
   }
   draw(ctx, cx, cy, R, open) {
@@ -142,7 +155,7 @@ export class VideoClip {
 }
 
 // Safari and every iPhone browser show transparent VP9 as opaque, so there the website uses an MP4 with scenery.
-export const NO_ALPHA = __WEBSITE__ && navigator.vendor.startsWith('Apple');
+export const NO_ALPHA = __WEBSITE__ && APPLE;
 export const BUNDLED = __BUNDLED_CLIP__;
 // The clip shipped with the app: transparent, or the same tracked framing with its scenery.
 export async function builtInClip(cutout) {

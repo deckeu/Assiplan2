@@ -50,3 +50,4 @@ th:first-child,td:first-child{text-align:left}
 @media (max-height:700px) and (max-width:759px){#num{font-size:56px}#go{margin:6px 0 8px}}
 #ending{width:4.5em;font:inherit;padding:4px 6px;margin:0 4px}
 #endRow[hidden],#upRow[hidden]{display:none}
+#debug{position:fixed;left:8px;top:60px;margin:0;padding:6px 8px;background:#000c;color:#fff;font:12px/1.35 monospace;pointer-events:none;z-index:9}
