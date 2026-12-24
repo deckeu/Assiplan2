@@ -1,0 +1,140 @@
+[
+ {
+  "name": "Amsterdam, Netherlands (Clouvider)",
+  "down": "https://ams.speedtest.clouvider.net/backend/garbage.php",
+  "up": "https://ams.speedtest.clouvider.net/backend/empty.php",
+  "ping": "https://ams.speedtest.clouvider.net/backend/empty.php"
+ },
+ {
+  "name": "Amsterdam, Netherlands (Sharktech)",
+  "down": "https://amsspeed.sharktech.net/backend/garbage.php",
+  "up": "https://amsspeed.sharktech.net/backend/empty.php",
+  "ping": "https://amsspeed.sharktech.net/backend/empty.php"
+ },
+ {
+  "name": "Argalasti, Magnesia, Greece (Cosmote)",
+  "down": "https://argalasti.skoultsos.eu/backend/garbage.php",
+  "up": "https://argalasti.skoultsos.eu/backend/empty.php",
+  "ping": "https://argalasti.skoultsos.eu/backend/empty.php"
+ },
+ {
+  "name": "Atlanta, United States (Clouvider)",
+  "down": "https://atl.speedtest.clouvider.net/backend/garbage.php",
+  "up": "https://atl.speedtest.clouvider.net/backend/empty.php",
+  "ping": "https://atl.speedtest.clouvider.net/backend/empty.php"
+ },
+ {
+  "name": "Belgrade, Serbia (SOX)",
+  "down": "https://speedtest1.sox.rs/librespeed/backend/garbage.php",
+  "up": "https://speedtest1.sox.rs/librespeed/backend/empty.php",
+  "ping": "https://speedtest1.sox.rs/librespeed/backend/empty.php"
+ },
+ {
+  "name": "Chicago, USA (Sharktech)",
+  "down": "https://chispeed.sharktech.net/backend/garbage.php",
+  "up": "https://chispeed.sharktech.net/backend/empty.php",
+  "ping": "https://chispeed.sharktech.net/backend/empty.php"
+ },
+ {
+  "name": "Denver, USA (Sharktech)",
+  "down": "https://denspeed.sharktech.net/backend/garbage.php",
+  "up": "https://denspeed.sharktech.net/backend/empty.php",
+  "ping": "https://denspeed.sharktech.net/backend/empty.php"
+ },
+ {
+  "name": "Detroit, Michigan (RackGenius)",
+  "down": "https://librespeed-dtw.rackgenius.com/backend/garbage.php",
+  "up": "https://librespeed-dtw.rackgenius.com/backend/empty.php",
+  "ping": "https://librespeed-dtw.rackgenius.com/backend/empty.php"
+ },
+ {
+  "name": "Frankfurt, Germany (Clouvider)",
+  "down": "https://fra.speedtest.clouvider.net/backend/garbage.php",
+  "up": "https://fra.speedtest.clouvider.net/backend/empty.php",
+  "ping": "https://fra.speedtest.clouvider.net/backend/empty.php"
+ },
+ {
+  "name": "Frankfurt, Germany (FS IT-Systeme GmbH)",
+  "down": "https://speed.fs-it.systems/backend/garbage.php",
+  "up": "https://speed.fs-it.systems/backend/empty.php",
+  "ping": "https://speed.fs-it.systems/backend/empty.php"
+ },
+ {
+  "name": "Grand Rapids, Michigan (RackGenius)",
+  "down": "https://mispeed.rackgenius.com/backend/garbage.php",
+  "up": "https://mispeed.rackgenius.com/backend/empty.php",
+  "ping": "https://mispeed.rackgenius.com/backend/empty.php"
+ },
+ {
+  "name": "Helsinki, Finland (Hetzner)",
+  "down": "https://www.librespeed.fi/backend/garbage.php",
+  "up": "https://www.librespeed.fi/backend/empty.php",
+  "ping": "https://www.librespeed.fi/backend/empty.php"
+ },
+ {
+  "name": "Las Vegas, USA (Sharktech)",
+  "down": "https://lasspeed.sharktech.net/backend/garbage.php",
+  "up": "https://lasspeed.sharktech.net/backend/empty.php",
+  "ping": "https://lasspeed.sharktech.net/backend/empty.php"
+ },
+ {
+  "name": "London, England (Clouvider)",
+  "down": "https://lon.speedtest.clouvider.net/backend/garbage.php",
+  "up": "https://lon.speedtest.clouvider.net/backend/empty.php",
+  "ping": "https://lon.speedtest.clouvider.net/backend/empty.php"
+ },
+ {
+  "name": "Los Angeles, United States (1) (Clouvider)",
+  "down": "https://la.speedtest.clouvider.net/backend/garbage.php",
+  "up": "https://la.speedtest.clouvider.net/backend/empty.php",
+  "ping": "https://la.speedtest.clouvider.net/backend/empty.php"
+ },
+ {
+  "name": "Los Angeles, USA (Sharktech)",
+  "down": "https://laxspeed.sharktech.net/backend/garbage.php",
+  "up": "https://laxspeed.sharktech.net/backend/empty.php",
+  "ping": "https://laxspeed.sharktech.net/backend/empty.php"
+ },
+ {
+  "name": "New York, United States (2) (Clouvider)",
+  "down": "https://nyc.speedtest.clouvider.net/backend/garbage.php",
+  "up": "https://nyc.speedtest.clouvider.net/backend/empty.php",
+  "ping": "https://nyc.speedtest.clouvider.net/backend/empty.php"
+ },
+ {
+  "name": "Novi Sad, Vojvodina, Serbia (E-CAPS.net)",
+  "down": "https://speed1.e-caps.net/backend/garbage.php",
+  "up": "https://speed1.e-caps.net/backend/empty.php",
+  "ping": "https://speed1.e-caps.net/backend/empty.php"
+ },
+ {
+  "name": "Poznan, Poland (INEA)",
+  "down": "https://speedtest.kamilszczepanski.com/garbage.php",
+  "up": "https://speedtest.kamilszczepanski.com/empty.php",
+  "ping": "https://speedtest.kamilszczepanski.com/empty.php"
+ },
+ {
+  "name": "Prague, Czech Republic (CESNET)",
+  "down": "https://speedtest.cesnet.cz/backend/garbage.php",
+  "up": "https://speedtest.cesnet.cz/backend/empty.php",
+  "ping": "https://speedtest.cesnet.cz/backend/empty.php"
+ },
+ {
+  "name": "Prague, Czech Republic (Turris)",
+  "down": "https://librespeed.turris.cz/backend/garbage.php",
+  "up": "https://librespeed.turris.cz/backend/empty.php",
+  "ping": "https://librespeed.turris.cz/backend/empty.php"
+ },
+ {
+  "name": "Roma, Italy (GARR)",
+  "down": "https://st-be-rm2.infra.garr.it/garbage.php",
+  "up": "https://st-be-rm2.infra.garr.it/empty.php",
+  "ping": "https://st-be-rm2.infra.garr.it/empty.php"
+ },
+ {
+  "name": "Tokyo, Japan (A573)",
+  "down": "https://librespeed.a573.net/backend/garbage.php",
+  "up": "https://librespeed.a573.net/backend/empty.php",
+  "ping": "https://librespeed.a573.net/backend/empty.php"
+ }
+]

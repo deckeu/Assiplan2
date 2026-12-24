@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e8dcc0">
+<title>Mudflap</title>
+</head>
+<body>
+<header>
+  <h1>Mudflap</h1>
+  <nav><button id="openClip" class="link">Clip</button><button id="openLog" class="link">History</button></nav>
+</header>
+<main>
+  <div id="stage"><canvas id="gauge" role="img" aria-label="Speed gauge"></canvas></div>
+  <section id="live">
+    <p id="phase" role="status">Ready when you are</p>
+    <p id="big"><span id="num">0.0</span><small>Mbps</small><span id="rate"></span></p>
+    <button id="go">Start test</button>
+    <dl>
+      <div><dt>Ping</dt><dd id="ping">–</dd><dd class="unit">ms</dd></div>
+      <div><dt>Jitter</dt><dd id="jitter">–</dd><dd class="unit">ms</dd></div>
+      <div class="down"><dt>Download</dt><dd id="down">–</dd><dd class="unit">Mbps</dd></div>
+      <div class="up"><dt>Upload</dt><dd id="up">–</dd><dd class="unit">Mbps</dd></div>
+    </dl>
+    <p id="meta">A fast line can use over 1 GB per test.</p>
+  </section>
+</main>
+
+<dialog id="clipDlg">
+  <h2>Portal clip</h2>
+  <p>Pick a video file from this device. It plays in the portal at 1× for 100 Mbps down or 30 Mbps up, sound included.</p>
+  <p id="clipName" class="strong"></p>
+  <label class="check"><input type="checkbox" id="cut" checked> Remove the background around the vehicle and driver</label>
+  <progress id="prog" max="1" value="0" hidden></progress>
+  <p id="clipMsg" role="status"></p>
+  <input type="file" id="file" accept="video/*" hidden>
+  <div class="row"><button id="pick">Choose video</button><button id="reset" class="plain">Use the built-in clip</button><button id="closeClip" class="plain">Close</button></div>
+</dialog>
+<dialog id="logDlg">
+  <h2>History</h2>
+  <div id="log"></div>
+  <div class="row"><button id="clearLog" class="plain">Clear history</button><button id="closeLog" class="plain">Close</button></div>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
