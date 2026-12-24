@@ -1,4 +1,6 @@
 import { Buggy } from './buggy.js';
+import { picture } from './picture.js';
+import { SmoothClip, canPlaySmoothly } from './smooth.js';
 // Plays the user's own video file, optionally cut out with precomputed masks.
 // Firefox silences video below 0.25×. Down there the sound plays through Web Audio instead.
 const SEPARATE_AUDIO = /firefox/i.test(navigator.userAgent), QUIET_BELOW = 0.3;
@@ -32,6 +34,13 @@ class Soundtrack {
     if (off > 0.35 * Math.max(1, this.rate)) this.play(time, this.rate);
   }
   stop() { this.source?.stop(); this.source = null; }
+}
+
+export function fillPortal(ctx, image, w, h, cx, cy, R, open) {
+  const s = 2 * R / Math.min(w, h);
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R * open, 0, 7); ctx.clip();
+  ctx.drawImage(image, cx - w * s / 2, cy - h * s / 2, w * s, h * s);
+  ctx.restore();
 }
 
 export class VideoClip {
@@ -124,7 +133,7 @@ export class VideoClip {
     if (v.readyState < 2) return;
     if (this.record.prepared) { // already transparent, centred and steady
       const s = 2 * R * 1.16 * open;
-      ctx.drawImage(v, cx - s / 2, cy - s / 2, s, s);
+      ctx.drawImage(picture(v), cx - s / 2, cy - s / 2, s, s);
       return;
     }
     const cut = this.record.cutout, vw = v.videoWidth, vh = v.videoHeight;
@@ -139,17 +148,14 @@ export class VideoClip {
       m.putImageData(this.maskImage, 0, 0);
       const x = S / 2 - (b.x + b.w / 2) * k * scale, y = S / 2 - (b.y + b.h / 2) * k * scale;
       l.globalCompositeOperation = 'copy';
-      l.drawImage(v, x, y, vw * scale, vh * scale);
+      l.drawImage(picture(v), x, y, vw * scale, vh * scale);
       l.globalCompositeOperation = 'destination-in';
       l.imageSmoothingQuality = 'high';
       l.drawImage(this.maskCanvas, x, y, vw * scale, vh * scale);
       ctx.drawImage(L, cx - S / 2, cy - S / 2);
     } else {
       // No subject here (or cutout off): fill the portal with the plain picture.
-      const r = R * open, s = 2 * R / Math.min(vw, vh);
-      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.clip();
-      ctx.drawImage(v, cx - vw * s / 2, cy - vh * s / 2, vw * s, vh * s);
-      ctx.restore();
+      fillPortal(ctx, picture(v), vw, vh, cx, cy, R, open);
     }
   }
 }
@@ -157,10 +163,17 @@ export class VideoClip {
 // Safari and every iPhone browser show transparent VP9 as opaque, so there the website uses an MP4 with scenery.
 export const NO_ALPHA = __WEBSITE__ && APPLE;
 export const BUNDLED = __BUNDLED_CLIP__;
+// On iPhone and Safari the built-in clips use the smooth player, or the normal one if that fails.
+async function smoothClip(name, ending) {
+  if (!NO_ALPHA || !canPlaySmoothly()) return null;
+  const clip = new SmoothClip(name, ending);
+  try { return await clip.ready(); } catch (e) { stats.refused = `no smooth player: ${e.message}`; console.error('Smooth player not available', e); return null; }
+}
 // The clip shipped with the app: transparent, or the same tracked framing with its scenery.
 export async function builtInClip(cutout) {
   if (!BUNDLED) return new Buggy();
   if (NO_ALPHA) cutout = false;
+  const smooth = await smoothClip('full'); if (smooth) return smooth;
   const r = await fetch(new URL(NO_ALPHA ? 'full.mp4' : `clip/${cutout ? 'cutout' : 'full'}.webm`, document.baseURI));
   if (!r.ok) throw new Error(`Built-in clip missing (${r.status})`);
   return new VideoClip({ blob: await r.blob(), builtIn: true, prepared: cutout }).ready();
@@ -168,6 +181,7 @@ export async function builtInClip(cutout) {
 
 // Shipped for the upload half. Its last 1.9 seconds ("Poi spiego") close every completed test.
 export async function builtInUpload() {
+  const smooth = await smoothClip('upload', 1.9); if (smooth) return smooth;
   const r = await fetch(new URL(NO_ALPHA ? 'upload.mp4' : 'clip/upload.webm', document.baseURI));
   if (!r.ok) throw new Error(`Built-in upload clip missing (${r.status})`);
   return new VideoClip({ blob: await r.blob(), builtIn: true, ending: 1.9 }).ready();

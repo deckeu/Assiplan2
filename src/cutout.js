@@ -1,3 +1,4 @@
+import { picture } from './picture.js';
 // Finds the vehicle and its driver in every sampled frame of a clip, on the device.
 import { FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
 const SUBJECTS = new Set(['car', 'person', 'bus', 'motorbike', 'motorcycle', 'bicycle', 'train']);
@@ -34,7 +35,7 @@ export async function makeCutout(video, onProgress, isCancelled) {
 
   // Runs the model on one region (in mask pixels) and writes subject confidence into `out`.
   const run = (reg, out) => {
-    ictx.drawImage(video, reg.x / k, reg.y / k, reg.w / k, reg.h / k, 0, 0, MODEL, MODEL);
+    ictx.drawImage(picture(video), reg.x / k, reg.y / k, reg.w / k, reg.h / k, 0, 0, MODEL, MODEL);
     const r = seg.segment(input);
     const layers = wanted.map(i => r.confidenceMasks[i].getAsFloat32Array());
     const mw = r.confidenceMasks[0].width, mh = r.confidenceMasks[0].height;
