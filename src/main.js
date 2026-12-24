@@ -15,7 +15,9 @@ const fmt = v => v >= 100 ? Math.round(v).toString() : v.toFixed(1);
 const canvas = $('gauge'), ctx = canvas.getContext('2d');
 let clip = null, worker = null, phase = 'idle', playing = false;
 let target = 0, shown = 0, open = 0, spin = 0, prev = 0, wake = null;
-const rate = () => ONE_X[phase] ? shown / ONE_X[phase] : 0;
+// Proportional up to 1×, then a gentler curve: five times the 1× speed (500 Mbps down) plays at 2.4×.
+const CURVE = Math.log(2.4) / Math.log(5);
+const rate = () => { const x = ONE_X[phase] ? shown / ONE_X[phase] : 0; return x > 1 ? x ** CURVE : x; };
 
 function frame(now) {
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now;

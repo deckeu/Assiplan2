@@ -16,7 +16,7 @@ export class Buggy {
   setRate(r) {
     this.#rate = r;
     if (!this.#audio) return;
-    const { ac, osc, lp } = this.#audio, hz = 38 + 62 * Math.pow(r, 0.6);
+    const { ac, osc, lp } = this.#audio, hz = 38 + 62 * Math.pow(Math.min(r, 1), 0.6);
     for (const { o, k } of osc) o.frequency.setTargetAtTime(hz * k, ac.currentTime, 0.08);
     lp.frequency.setTargetAtTime(280 + hz * 5, ac.currentTime, 0.08);
   }

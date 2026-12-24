@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "app.mudflap.speed"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 8
-        versionName "1.4.0"
+        versionCode 9
+        versionName "1.5.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -1,7 +1,7 @@
 import { Buggy } from './buggy.js';
 // Plays the user's own video file, optionally cut out with precomputed masks.
-// Firefox silences video at very low and very high speeds. There the sound plays through Web Audio instead.
-const SEPARATE_AUDIO = /firefox/i.test(navigator.userAgent);
+// Firefox silences video below 0.25×. Down there the sound plays through Web Audio instead.
+const SEPARATE_AUDIO = /firefox/i.test(navigator.userAgent), QUIET_BELOW = 0.3;
 
 class Soundtrack {
   constructor(buffer) { this.buffer = buffer; }
@@ -32,8 +32,6 @@ export class VideoClip {
   constructor(record) {
     this.record = record;
     this.video = Object.assign(document.createElement('video'), { src: URL.createObjectURL(record.blob), loop: true, playsInline: true, preload: 'auto' });
-    // Let the engine note rise and fall with speed instead of being pitch-corrected.
-    this.video.preservesPitch = false;
     this.time = 0;
     const cut = record.cutout;
     if (cut?.found) {
@@ -46,7 +44,6 @@ export class VideoClip {
     if (SEPARATE_AUDIO) try {
       const decoder = new OfflineAudioContext(2, 48000, 48000);
       this.sound = new Soundtrack(await decoder.decodeAudioData(await this.record.blob.arrayBuffer()));
-      this.video.muted = true;
     } catch (e) { console.warn('No separate soundtrack, using the video sound', e); }
     if (this.maskCanvas) this.masks = new Uint8Array(await this.record.cutout.masks.arrayBuffer());
     return this;
@@ -61,7 +58,6 @@ export class VideoClip {
     // Never seek here: Firefox freezes when a seek and a very slow speed meet at the start of playback.
     this.setRate(0.5, true); this.stuck = 0; this.seen = -1;
     v.play().catch(e => console.error('Clip could not start', e));
-    this.sound?.play(v.currentTime, v.playbackRate);
     if (v.requestVideoFrameCallback) {
       const onFrame = (_, m) => { this.time = m.mediaTime; this.frameCb = v.requestVideoFrameCallback(onFrame); };
       this.frameCb = v.requestVideoFrameCallback(onFrame);
@@ -72,8 +68,16 @@ export class VideoClip {
   setRate(r, force) {
     r = Math.min(16, Math.max(0.1, r));
     const v = this.video, now = performance.now();
-    if (!force && (now - (this.rateAt || 0) < 330 || Math.abs(r / v.playbackRate - 1) < 0.05)) return;
-    v.playbackRate = r; this.rateAt = now; this.sound?.setRate(r);
+    if (!force && (now - (this.rateAt || 0) < 330 || Math.abs(r / v.playbackRate - 1) < 0.015)) return;
+    // The engine note drops when slower than 1×, but keeps its natural pitch above it.
+    if (v.preservesPitch !== r > 1) v.preservesPitch = r > 1;
+    v.playbackRate = r; this.rateAt = now;
+    if (!this.sound) return;
+    const separate = r < QUIET_BELOW;
+    v.muted = separate;
+    if (!separate) this.sound.stop();
+    else if (this.sound.source) this.sound.setRate(r);
+    else this.sound.play(v.currentTime, r);
   }
   stop() { this.sound?.stop(); this.video.pause(); this.video.currentTime = 0; if (this.frameCb) this.video.cancelVideoFrameCallback(this.frameCb); }
   dispose() { this.stop(); this.sound?.ctx?.close(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute('src'); this.video.load(); }
