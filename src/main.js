@@ -79,7 +79,7 @@ function start() {
   };
   worker.postMessage({ skipCloudflare: Date.now() < +localStorage.getItem('cfPause') });
 }
-$('go').onclick = () => { if (!worker && navigator.vendor.startsWith('Apple')) clip.unlock(); if (worker) { finish('Stopped'); $('num').textContent = '0.0'; } else start(); };
+$('go').onclick = () => { if (!worker) clip.unlock(); if (worker) { finish('Stopped'); $('num').textContent = '0.0'; } else start(); };
 
 /* ---------- history ---------- */
 const readLog = () => { try { return JSON.parse(localStorage.getItem('log')) || []; } catch { return []; } };

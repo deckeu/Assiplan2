@@ -1,5 +1,33 @@
 import { Buggy } from './buggy.js';
 // Plays the user's own video file, optionally cut out with precomputed masks.
+// Firefox silences video at very low and very high speeds. There the sound plays through Web Audio instead.
+const SEPARATE_AUDIO = /firefox/i.test(navigator.userAgent);
+
+class Soundtrack {
+  constructor(buffer) { this.buffer = buffer; }
+  unlock() { this.ctx ??= new AudioContext(); this.ctx.resume(); }
+  position() { return (this.offset + (this.ctx.currentTime - this.mark) * this.rate) % this.buffer.duration; }
+  play(offset, rate) {
+    this.stop(); this.unlock();
+    this.source = this.ctx.createBufferSource();
+    this.source.buffer = this.buffer; this.source.loop = true; this.source.playbackRate.value = rate;
+    this.source.connect(this.ctx.destination); this.source.start(0, offset);
+    this.offset = offset; this.mark = this.ctx.currentTime; this.rate = rate;
+  }
+  setRate(rate) {
+    if (!this.source) return;
+    this.offset = this.position(); this.mark = this.ctx.currentTime; this.rate = rate;
+    this.source.playbackRate.setValueAtTime(rate, this.mark);
+  }
+  // Follow the picture when the two drift apart by more than a third of a second of clip per 1× of speed.
+  follow(time) {
+    if (!this.source) return;
+    const d = Math.abs(this.position() - time), off = Math.min(d, this.buffer.duration - d);
+    if (off > 0.35 * Math.max(1, this.rate)) this.play(time, this.rate);
+  }
+  stop() { this.source?.stop(); this.source = null; }
+}
+
 export class VideoClip {
   constructor(record) {
     this.record = record;
@@ -15,25 +43,49 @@ export class VideoClip {
     }
   }
   async ready() {
+    if (SEPARATE_AUDIO) try {
+      const decoder = new OfflineAudioContext(2, 48000, 48000);
+      this.sound = new Soundtrack(await decoder.decodeAudioData(await this.record.blob.arrayBuffer()));
+      this.video.muted = true;
+    } catch (e) { console.warn('No separate soundtrack, using the video sound', e); }
     if (this.maskCanvas) this.masks = new Uint8Array(await this.record.cutout.masks.arrayBuffer());
     return this;
   }
   // Safari only allows sound later if this element was first played during the tap itself.
-  unlock() { this.video.play().catch(() => {}); this.video.pause(); }
+  unlock() {
+    this.sound?.unlock();
+    if (navigator.vendor.startsWith('Apple')) { this.video.play().catch(() => {}); this.video.pause(); }
+  }
   start() {
     const v = this.video;
-    v.currentTime = 0; this.setRate(0.1);
+    // Never seek here: Firefox freezes when a seek and a very slow speed meet at the start of playback.
+    this.setRate(0.5, true); this.stuck = 0; this.seen = -1;
     v.play().catch(e => console.error('Clip could not start', e));
+    this.sound?.play(v.currentTime, v.playbackRate);
     if (v.requestVideoFrameCallback) {
       const onFrame = (_, m) => { this.time = m.mediaTime; this.frameCb = v.requestVideoFrameCallback(onFrame); };
       this.frameCb = v.requestVideoFrameCallback(onFrame);
     }
   }
-  // Browsers accept 0.0625–16.
-  setRate(r) { this.video.playbackRate = Math.min(16, Math.max(0.1, r)); }
-  stop() { this.video.pause(); if (this.frameCb) this.video.cancelVideoFrameCallback(this.frameCb); }
-  dispose() { this.stop(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute('src'); this.video.load(); }
-  tick() {}
+  // Browsers accept 0.0625–16. Firefox restarts playback on every change, so a new speed is only
+  // applied when it differs noticeably, and at most three times a second.
+  setRate(r, force) {
+    r = Math.min(16, Math.max(0.1, r));
+    const v = this.video, now = performance.now();
+    if (!force && (now - (this.rateAt || 0) < 330 || Math.abs(r / v.playbackRate - 1) < 0.05)) return;
+    v.playbackRate = r; this.rateAt = now; this.sound?.setRate(r);
+  }
+  stop() { this.sound?.stop(); this.video.pause(); this.video.currentTime = 0; if (this.frameCb) this.video.cancelVideoFrameCallback(this.frameCb); }
+  dispose() { this.stop(); this.sound?.ctx?.close(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute('src'); this.video.load(); }
+  // Safety net: if the picture stops advancing for over a second, start it again at normal speed.
+  tick(dt) {
+    const v = this.video;
+    this.sound?.follow(v.currentTime);
+    if (v.currentTime !== this.seen) { this.seen = v.currentTime; this.stuck = 0; return; }
+    if ((this.stuck += dt) < 1.2) return;
+    this.stuck = 0; v.pause(); this.setRate(1, true);
+    v.play().catch(e => console.error('Clip could not resume', e));
+  }
   draw(ctx, cx, cy, R, open) {
     const v = this.video;
     if (v.readyState < 2) return;
@@ -78,7 +130,7 @@ export async function builtInClip(cutout) {
   if (NO_ALPHA) cutout = false;
   const r = await fetch(new URL(NO_ALPHA ? 'full.mp4' : `clip/${cutout ? 'cutout' : 'full'}.webm`, document.baseURI));
   if (!r.ok) throw new Error(`Built-in clip missing (${r.status})`);
-  return new VideoClip({ blob: await r.blob(), builtIn: true, prepared: cutout });
+  return new VideoClip({ blob: await r.blob(), builtIn: true, prepared: cutout }).ready();
 }
 
 const db = () => new Promise((res, rej) => {
