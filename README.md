@@ -3,9 +3,9 @@
 Internet speed test for Linux, Windows and Android. While it runs, a video plays in a portal inside the gauge: 1× at 100 Mbps down and 1× at 30 Mbps up, sound included. The portal shuts when the test ends.
 
 ## Use your own clip
-Open **Clip**, choose a video file from the device. The app cuts out the vehicle and driver on the device (nothing is uploaded) and remembers the result. A clip should be a file you have the right to use, such as one from its owner. Without one, a hand-drawn buggy plays. **Remove the background** switches between the cut-out vehicle and the full picture.
+Open **Clip**, choose a video file from the device. The app cuts out the vehicle and driver on the device (nothing is uploaded) and remembers the result. A clip should be a file you have the right to use, such as one from its owner. Without one, the built-in half Golf plays. **Remove the background** switches between the cut-out vehicle and the full picture.
 
-To ship your own clip inside a build, add `public/clip/cutout.webm` (square VP9 with alpha) and `public/clip/full.webm` before building. That folder is ignored by git; publish only video you have the rights to.
+The built-in clip is `public/clip/cutout.webm` (square VP9 with alpha) and `public/clip/full.webm` (same framing with scenery). Replace both to ship another clip, or remove them to get a hand-drawn buggy. The Golf video is used with permission; that permission does not extend to other projects.
 
 ## Servers
 Tests run against Cloudflare. It limits how much one connection may test; when it refuses, the app switches to the nearest public LibreSpeed server and leaves Cloudflare alone for an hour. The backup list is `src/backup-servers.json`.
