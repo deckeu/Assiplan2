@@ -4,7 +4,7 @@ import '@fontsource/barlow-condensed/700.css';
 import './style.css';
 import { drawGauge, COLORS } from './gauge.js';
 import { Buggy } from './buggy.js';
-import { VideoClip, builtInClip, BUNDLED, NO_ALPHA, loadClip, saveClip, deleteClip } from './clip.js';
+import { VideoClip, builtInClip, BUNDLED, NO_ALPHA, loadClip, saveClip, saveSettings, deleteClip } from './clip.js';
 import { makeCutout, seek } from './cutout.js';
 
 const ONE_X = { down: 100, up: 30 }; // Mbps at which the clip plays at normal speed
@@ -13,7 +13,8 @@ const fmt = v => v >= 100 ? Math.round(v).toString() : v.toFixed(1);
 
 /* ---------- gauge loop ---------- */
 const canvas = $('gauge'), ctx = canvas.getContext('2d');
-let clip = null, worker = null, phase = 'idle', playing = false, ending = false;
+// clip: the chosen one. golf: the built-in one, loaded too when the chosen clip only plays during upload.
+let clip = null, golf = null, active = null, worker = null, phase = 'idle', playing = false, ending = false;
 let target = 0, shown = 0, open = 0, spin = 0, prev = 0, wake = null;
 // Proportional up to 1×, then a gentler curve: 4.5 times the 1× speed (450 Mbps down) plays at 3×.
 const CURVE = Math.log(3) / Math.log(4.5);
@@ -24,11 +25,11 @@ function frame(now) {
   shown += (target - shown) * (1 - Math.exp(-dt * 6));
   if (target === 0 && shown < 0.05) shown = 0;
   open += ((playing ? 1 : 0) - open) * (1 - Math.exp(-dt * (playing ? 5 : 14)));
-  if (playing) { const r = ending ? 1 : rate(); clip.setRate(r); clip.tick(dt); spin += dt * Math.min(2.5, 0.08 + r * 0.35); $('rate').textContent = ending ? '' : `${r.toFixed(1)}×`; }
+  if (playing) { const r = ending ? 1 : rate(); active.setRate(r); active.tick(dt); spin += dt * Math.min(2.5, 0.08 + r * 0.35); $('rate').textContent = ending ? '' : `${r.toFixed(1)}×`; }
   const box = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
   const W = Math.round(box.width * d), H = Math.round(box.height * d);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-  if (W && H) drawGauge(ctx, W, H, { mbps: shown, phase, open, spin, drawClip: playing ? clip.draw.bind(clip) : null });
+  if (W && H) drawGauge(ctx, W, H, { mbps: shown, phase, open, spin, drawClip: playing ? active.draw.bind(active) : null });
   if (worker) $('num').textContent = fmt(shown);
   requestAnimationFrame(frame);
 }
@@ -39,15 +40,19 @@ function setPhase(p) {
   phase = p; target = shown = 0;
   $('phase').textContent = { ping: 'Checking ping', down: 'Download', up: 'Upload' }[p];
   $('phase').style.color = COLORS[p];
-  if (ONE_X[p] && !playing) { playing = true; clip.start(); }
+  if (!ONE_X[p]) return;
+  const next = p === 'down' && golf ? golf : clip;
+  if (playing && next === active) return;
+  if (playing) { active.stop(); open = 0; } // the portal opens again on the other clip
+  active = next; playing = true; active.start();
 }
 function closePortal() {
-  if (playing) { playing = false; clip.stop(); }
+  if (playing) { playing = false; active.stop(); }
   ending = false; $('openClip').disabled = false;
 }
 function finish(message, completed) {
   worker?.terminate(); worker = null;
-  if (completed && playing && clip.endingAt != null) { ending = true; clip.playEnding(closePortal); }
+  if (completed && playing && active.endingAt != null) { ending = true; active.playEnding(closePortal); }
   else closePortal();
   target = 0; phase = 'idle';
   wake?.release().catch(() => {}); wake = null;
@@ -70,7 +75,7 @@ function start() {
     else if (m.type === 'switching') {
       // Respect Cloudflare's limit: leave it alone for an hour.
       if (m.refused) localStorage.setItem('cfPause', Date.now() + 3600e3);
-      if (playing) { playing = false; clip.stop(); }
+      if (playing) { playing = false; active.stop(); }
       target = shown = 0; phase = 'ping';
       for (const id of ['ping', 'jitter', 'down', 'up']) $(id).textContent = '–';
       $('rate').textContent = ''; $('phase').textContent = 'Switching to another server'; $('phase').style.color = '';
@@ -87,7 +92,7 @@ function start() {
   };
   worker.postMessage({ skipCloudflare: Date.now() < +localStorage.getItem('cfPause') });
 }
-$('go').onclick = () => { if (!worker) clip.unlock(); if (worker) { finish('Stopped'); $('num').textContent = '0.0'; } else start(); };
+$('go').onclick = () => { if (!worker) { clip.unlock(); golf?.unlock(); } if (worker) { finish('Stopped'); $('num').textContent = '0.0'; } else start(); };
 
 /* ---------- history ---------- */
 const readLog = () => { try { return JSON.parse(localStorage.getItem('log')) || []; } catch { return []; } };
@@ -109,11 +114,17 @@ let job = 0;
 const builtInCut = () => localStorage.getItem('builtInCut') !== 'no';
 const showCut = () => { $('cut').checked = clip.record.builtIn ? builtInCut() : clip.record.useCutout; };
 const BUILT_IN = BUNDLED ? 'Half a Golf (built in)' : 'Buggy (built in)';
+async function loadGolf(on) {
+  golf?.dispose(); golf = null;
+  if (on) golf = await builtInClip(builtInCut()).catch(e => { console.error('Built-in clip could not be loaded', e); return null; });
+}
 async function use(record) {
+  closePortal();
   const next = record ? await new VideoClip(record).ready() : await builtInClip(builtInCut());
-  clip?.dispose(); clip = next; $('go').disabled = false;
+  clip?.dispose(); clip = next; await loadGolf(record?.uploadOnly); $('go').disabled = false;
   $('clipName').textContent = record ? record.name : BUILT_IN;
-  $('reset').hidden = $('endRow').hidden = !record;
+  $('reset').hidden = $('endRow').hidden = $('upRow').hidden = !record;
+  $('uploadOnly').checked = !!record?.uploadOnly;
   $('ending').value = record?.ending || 0;
   showCut();
 }
@@ -132,7 +143,7 @@ async function importClip(blob, name, useCutout) {
       cutout = await makeCutout(v, p => { $('prog').value = p; }, () => mine !== job);
       if (!cutout) return;
     }
-    const old = clip?.record, record = { blob, name, useCutout, cutout, ending: old?.blob === blob ? old.ending : 0 };
+    const old = clip?.record, record = { blob, name, useCutout, cutout, ending: old?.blob === blob ? old.ending : 0, uploadOnly: old?.blob === blob && !!old.uploadOnly };
     await saveClip(record); await use(record);
     $('clipMsg').textContent = !cutout ? 'Ready.' : cutout.found
       ? `Ready. Vehicle found in ${Math.round(cutout.found / cutout.count * 100)}% of the clip; the rest shows the full picture.`
@@ -140,9 +151,13 @@ async function importClip(blob, name, useCutout) {
   } catch (e) { console.error(e); if (mine === job) $('clipMsg').textContent = `Could not use this video: ${e.message}`; }
   finally { URL.revokeObjectURL(v.src); if (mine === job) busy(false); }
 }
-$('openClip').onclick = () => { $('clipMsg').textContent = NO_ALPHA && clip?.record.builtIn ? 'This browser always shows the built-in Golf with its scenery. The box applies to videos you choose.' : ''; $('clipDlg').showModal(); };
+let golfCut = null; // the Golf's own background setting when the dialog opened
+$('openClip').onclick = () => { golfCut = localStorage.getItem('builtInCut'); $('clipMsg').textContent = NO_ALPHA && clip?.record.builtIn ? 'This browser always shows the built-in Golf with its scenery. The box applies to videos you choose.' : ''; $('clipDlg').showModal(); };
 $('pick').onclick = () => $('file').click();
-$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importClip(f, f.name, $('cut').checked); };
+$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  // The box was set for the new video, so give the Golf its own setting back.
+  if (clip?.record.builtIn) golfCut === null ? localStorage.removeItem('builtInCut') : localStorage.setItem('builtInCut', golfCut);
+  importClip(f, f.name, $('cut').checked); };
 $('reset').onclick = async () => { await deleteClip(); await use(null); $('clipMsg').textContent = ''; };
 $('cut').onchange = async () => {
   const r = clip?.record; if (!r) return;
@@ -152,14 +167,21 @@ $('cut').onchange = async () => {
     return;
   }
   if ($('cut').checked && !r.cutout) return importClip(r.blob, r.name, true);
-  r.useCutout = $('cut').checked; await saveClip(r);
+  r.useCutout = $('cut').checked; await saveSettings(r);
+};
+$('uploadOnly').onchange = async () => {
+  const r = clip?.record; if (!r || r.builtIn) return;
+  r.uploadOnly = $('uploadOnly').checked;
+  $('uploadOnly').disabled = $('go').disabled = true;
+  try { closePortal(); await loadGolf(r.uploadOnly); await saveSettings(r); }
+  finally { $('uploadOnly').disabled = $('go').disabled = false; }
 };
 $('ending').onchange = async () => {
   const r = clip?.record; if (!r || r.builtIn) return;
   const max = isFinite(clip.video.duration) ? clip.video.duration : 0;
   r.ending = Math.min(max, Math.max(0, +$('ending').value || 0));
   $('ending').value = +r.ending.toFixed(1);
-  await saveClip(r);
+  await saveSettings(r);
 };
 $('clipDlg').onclose = () => { if (!$('prog').hidden) { job++; busy(false); if (clip) showCut(); } };
 $('closeClip').onclick = () => $('clipDlg').close();

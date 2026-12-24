@@ -5,7 +5,7 @@ const SEPARATE_AUDIO = /firefox/i.test(navigator.userAgent), QUIET_BELOW = 0.3;
 
 class Soundtrack {
   constructor(buffer) { this.buffer = buffer; }
-  unlock() { this.ctx ??= new AudioContext(); this.ctx.resume(); }
+  unlock() { this.ctx ??= new AudioContext(); this.ctx.resume().catch(() => {}); }
   position() { return (this.offset + (this.ctx.currentTime - this.mark) * this.rate) % this.buffer.duration; }
   play(offset, rate) {
     this.stop(); this.unlock();
@@ -163,10 +163,18 @@ async function store(mode, fn) {
   try {
     return await new Promise((res, rej) => {
       const tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv'));
-      tx.oncomplete = () => res(q.result); tx.onerror = tx.onabort = () => rej(tx.error);
+      tx.oncomplete = () => res(q.result); tx.onerror = tx.onabort = () => rej(tx.error || q.error || new Error('Storage refused the change'));
     });
   } finally { d.close(); }
 }
-export const loadClip = () => store('readonly', s => s.get('clip'));
-export const saveClip = r => store('readwrite', s => s.put(r, 'clip'));
-export const deleteClip = () => store('readwrite', s => s.delete('clip'));
+// Settings are stored apart from the video: Firefox can fail to write a stored video back again.
+export async function loadClip() {
+  const r = await store('readonly', s => s.get('clip'));
+  return r && Object.assign(r, await store('readonly', s => s.get('settings')));
+}
+export async function saveClip(r) {
+  const blob = new Blob([await r.blob.arrayBuffer()], { type: r.blob.type });
+  return store('readwrite', s => { s.delete('settings'); return s.put({ ...r, blob }, 'clip'); });
+}
+export const saveSettings = ({ useCutout, ending, uploadOnly }) => store('readwrite', s => s.put({ useCutout, ending, uploadOnly }, 'settings'));
+export const deleteClip = () => store('readwrite', s => { s.delete('settings'); return s.delete('clip'); });
