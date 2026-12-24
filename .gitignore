@@ -7,3 +7,4 @@ android/**/build
 release-win
 .android
 *.keystore
+dist-web

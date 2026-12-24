@@ -2,6 +2,7 @@
 export class Buggy {
   record = { builtIn: true };
   #t = 0; #wheel = 0; #rate = 0; #audio = null;
+  unlock() {}
   start() {
     const ac = new AudioContext(), out = ac.createGain(), lp = ac.createBiquadFilter();
     lp.type = 'lowpass'; out.gain.value = 0; out.gain.linearRampToValueAtTime(0.16, ac.currentTime + 0.3);

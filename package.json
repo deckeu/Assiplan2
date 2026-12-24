@@ -11,6 +11,7 @@
     "dev": "vite --host 127.0.0.1 --port 5199",
     "prebuild": "node scripts/copy-wasm.mjs",
     "build": "vite build",
+    "build:web": "node scripts/copy-wasm.mjs && vite build --mode web",
     "desktop": "npm run build && electron .",
     "dist:linux": "npm run build && electron-builder --linux",
     "dist:win": "npm run build && electron-builder --win",

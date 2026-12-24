@@ -6,8 +6,8 @@ header{display:flex;justify-content:space-between;align-items:center;padding:12p
 h1{font-size:28px;font-weight:700;margin:0}
 h2{font-size:28px;margin:0 0 8px}
 p{margin:0}
-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 16px 14px}
-#stage{flex:1 1 0;min-height:200px;width:100%;position:relative}
+main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:4px;padding:0 16px 14px}
+#stage{flex:1 0 200px;min-height:200px;width:100%;position:relative}
 #gauge{position:absolute;inset:0;width:100%;height:100%}
 #live{display:flex;flex-direction:column;align-items:center;width:100%;max-width:520px}
 #phase{color:var(--soft);font-weight:600;text-align:center;min-height:1.3em}
@@ -31,6 +31,9 @@ dd{margin:0;font-size:30px;font-weight:700;line-height:1.05;font-variant-numeric
 dd.unit{font-size:15px;font-weight:500;color:var(--soft)}
 .down dd:not(.unit){color:var(--down)}.up dd:not(.unit){color:var(--up)}
 #meta{font-size:15px;color:var(--soft);text-align:center;min-height:2.5em}
+#site{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 20px;font-size:17px}
+#site[hidden]{display:none}
+#site a{color:var(--up);padding:4px 0}
 dialog{border:2px solid var(--ink);border-radius:8px;background:#f5eedc;color:var(--ink);max-width:min(460px,92vw);width:100%;padding:22px}
 dialog::backdrop{background:#241c1599}
 dialog p{margin-bottom:12px;line-height:1.35}

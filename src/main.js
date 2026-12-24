@@ -3,7 +3,8 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import './style.css';
 import { drawGauge, COLORS } from './gauge.js';
-import { VideoClip, builtInClip, BUNDLED, loadClip, saveClip, deleteClip } from './clip.js';
+import { Buggy } from './buggy.js';
+import { VideoClip, builtInClip, BUNDLED, NO_ALPHA, loadClip, saveClip, deleteClip } from './clip.js';
 import { makeCutout, seek } from './cutout.js';
 
 const ONE_X = { down: 100, up: 30 }; // Mbps at which the clip plays at normal speed
@@ -78,7 +79,7 @@ function start() {
   };
   worker.postMessage({ skipCloudflare: Date.now() < +localStorage.getItem('cfPause') });
 }
-$('go').onclick = () => { if (worker) { finish('Stopped'); $('num').textContent = '0.0'; } else start(); };
+$('go').onclick = () => { if (!worker && navigator.vendor.startsWith('Apple')) clip.unlock(); if (worker) { finish('Stopped'); $('num').textContent = '0.0'; } else start(); };
 
 /* ---------- history ---------- */
 const readLog = () => { try { return JSON.parse(localStorage.getItem('log')) || []; } catch { return []; } };
@@ -130,7 +131,7 @@ async function importClip(blob, name, useCutout) {
   } catch (e) { console.error(e); if (mine === job) $('clipMsg').textContent = `Could not use this video: ${e.message}`; }
   finally { URL.revokeObjectURL(v.src); if (mine === job) busy(false); }
 }
-$('openClip').onclick = () => { $('clipMsg').textContent = ''; $('clipDlg').showModal(); };
+$('openClip').onclick = () => { $('clipMsg').textContent = NO_ALPHA && clip?.record.builtIn ? 'This browser always shows the built-in Golf with its scenery. The box applies to videos you choose.' : ''; $('clipDlg').showModal(); };
 $('pick').onclick = () => $('file').click();
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importClip(f, f.name, $('cut').checked); };
 $('reset').onclick = async () => { await deleteClip(); await use(null); $('clipMsg').textContent = ''; };
@@ -146,6 +147,10 @@ $('cut').onchange = async () => {
 };
 $('clipDlg').onclose = () => { if (!$('prog').hidden) { job++; busy(false); if (clip) showCut(); } };
 $('closeClip').onclick = () => $('clipDlg').close();
+$('site').hidden = !__WEBSITE__;
+$('phase').textContent = 'Loading the clip';
 $('reset').hidden = true; $('go').disabled = true; $('clipName').textContent = BUILT_IN;
+const ready = () => { $('phase').textContent = 'Ready when you are'; };
 loadClip().then(use).catch(e => { console.error('Saved clip could not be loaded', e); return use(null); })
-  .catch(e => { console.error(e); $('phase').textContent = 'The built-in clip could not be loaded'; });
+  .catch(e => { console.error('Built-in clip could not be loaded', e); clip = new Buggy(); $('clipName').textContent = 'Buggy'; $('go').disabled = false; })
+  .then(ready);

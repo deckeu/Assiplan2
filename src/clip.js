@@ -18,6 +18,8 @@ export class VideoClip {
     if (this.maskCanvas) this.masks = new Uint8Array(await this.record.cutout.masks.arrayBuffer());
     return this;
   }
+  // Safari only allows sound later if this element was first played during the tap itself.
+  unlock() { this.video.play().catch(() => {}); this.video.pause(); }
   start() {
     const v = this.video;
     v.currentTime = 0; this.setRate(0.1);
@@ -67,11 +69,14 @@ export class VideoClip {
   }
 }
 
+// Safari and every iPhone browser show transparent VP9 as opaque, so there the website uses an MP4 with scenery.
+export const NO_ALPHA = __WEBSITE__ && navigator.vendor.startsWith('Apple');
 export const BUNDLED = __BUNDLED_CLIP__;
 // The clip shipped with the app: transparent, or the same tracked framing with its scenery.
 export async function builtInClip(cutout) {
   if (!BUNDLED) return new Buggy();
-  const r = await fetch(new URL(`clip/${cutout ? 'cutout' : 'full'}.webm`, document.baseURI));
+  if (NO_ALPHA) cutout = false;
+  const r = await fetch(new URL(NO_ALPHA ? 'full.mp4' : `clip/${cutout ? 'cutout' : 'full'}.webm`, document.baseURI));
   if (!r.ok) throw new Error(`Built-in clip missing (${r.status})`);
   return new VideoClip({ blob: await r.blob(), builtIn: true, prepared: cutout });
 }

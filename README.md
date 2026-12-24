@@ -7,6 +7,9 @@ Open **Clip**, choose a video file from the device. The app cuts out the vehicle
 
 The built-in clip is `public/clip/cutout.webm` (square VP9 with alpha) and `public/clip/full.webm` (same framing with scenery). Replace both to ship another clip, or remove them to get a hand-drawn buggy. The Golf video is used with permission; that permission does not extend to other projects.
 
+## Website
+https://deckeu.github.io/Assiplan2/ is built by `npm run build:web` and published by GitHub Actions on every push to `main`. Website-only files are in `web/`.
+
 ## Servers
 Tests run against Cloudflare. It limits how much one connection may test; when it refuses, the app switches to the nearest public LibreSpeed server and leaves Cloudflare alone for an hour. The backup list is `src/backup-servers.json`.
 
