@@ -8,7 +8,7 @@ const get = async name => { const r = await fetch(file(name)); if (!r.ok) throw 
 const AHEAD = 10; // frames decoded in advance
 
 // One audio output for all clips.
-let audio = null, users = 0;
+let audio = null, users = 0, rest = 0;
 async function openAudio() {
   if (!audio) {
     const ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -22,7 +22,7 @@ export class SmoothClip {
   constructor(name, ending = 0) {
     this.name = name; this.record = { builtIn: true, ending };
     this.pos = 0; this.rate = 1; this.playing = false;
-    this.frames = []; this.shown = null; this.next = 0; this.run = 0; this.seq = 0; this.order = new Map(); this.failures = 0;
+    this.frames = []; this.shown = null; this.next = 0; this.run = 0; this.seq = 0; this.order = new Map(); this.failures = 0; this.lastDue = 0;
   }
   async ready() {
     const [index, movie, sound, ctx] = await Promise.all([
@@ -43,6 +43,7 @@ export class SmoothClip {
   }
   // Must run inside the tap. "playback" keeps the sound on when the phone is set to silent, like a normal video.
   unlock() {
+    clearTimeout(rest);
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not available */ }
     this.ctx.resume().catch(() => {});
   }
@@ -65,7 +66,8 @@ export class SmoothClip {
     if (!this.playing) return;
     this.playing = false; this.closing = null; users--; this.pos = 0;
     this.node.port.postMessage({ on: false });
-    setTimeout(() => { if (!users) audio.ctx.suspend().catch(() => {}); }, 1000);
+    clearTimeout(rest);
+    rest = setTimeout(() => { if (!users) audio.ctx.suspend().catch(() => {}); }, 1000);
     this.feed();
   }
   dispose() {
@@ -93,12 +95,14 @@ export class SmoothClip {
   get due() { return Math.min(this.index.frames.length - 1, Math.floor(this.pos * this.index.fps)); }
   seekTo(i) {
     while (i > 0 && !this.index.frames[i][2]) i--;
-    this.run++; this.order.clear(); this.clear(); this.next = i; this.from = i;
+    this.run++; this.order.clear(); this.clear(); this.next = i;
   }
   feed() {
     if (this.decoder.state !== 'configured') return;
     const all = this.index.frames, due = this.due;
-    if (due < this.from || due > this.next + 2 * AHEAD) this.seekTo(due);
+    // Going back (a new run, or the clip looping) or far ahead: decode afresh from there.
+    if (due < this.lastDue || due > this.next + 2 * AHEAD) this.seekTo(due);
+    this.lastDue = due;
     while (this.next < all.length && this.next <= due + AHEAD && this.decoder.decodeQueueSize < 2 * AHEAD) {
       const [at, size, key] = all[this.next], timestamp = this.seq++ * 1000;
       this.order.set(timestamp, { i: this.next++, run: this.run });
