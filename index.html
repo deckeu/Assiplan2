@@ -35,6 +35,7 @@
   <p>Pick a video file from this device. It plays in the portal at 1× for 100 Mbps down or 30 Mbps up, sound included.</p>
   <p id="clipName" class="strong"></p>
   <label class="check"><input type="checkbox" id="cut" checked> Remove the background around the vehicle and driver</label>
+  <label class="check" id="endRow" hidden>End every test with the last <input type="number" id="ending" min="0" step="0.1" value="0" inputmode="decimal"> seconds of the clip</label>
   <progress id="prog" max="1" value="0" hidden></progress>
   <p id="clipMsg" role="status"></p>
   <input type="file" id="file" accept="video/*" hidden>

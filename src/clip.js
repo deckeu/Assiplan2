@@ -79,11 +79,27 @@ export class VideoClip {
     else if (this.sound.source) this.sound.setRate(r);
     else this.sound.play(v.currentTime, r);
   }
-  stop() { this.sound?.stop(); this.video.pause(); this.video.currentTime = 0; if (this.frameCb) this.video.cancelVideoFrameCallback(this.frameCb); }
+  // Where the closing scene starts, or null when the clip has none.
+  get endingAt() {
+    const d = this.video.duration, s = this.record.ending;
+    return s > 0 && isFinite(d) && d > 0 ? Math.max(0, d - s) : null;
+  }
+  // Play the closing scene once, at normal speed, then call back.
+  playEnding(done) {
+    const v = this.video, from = this.endingAt;
+    const end = () => { if (this.closing === end) { this.closing = null; done(); } };
+    this.closing = end; v.loop = false; v.onended = end;
+    this.setRate(1, true); v.currentTime = from;
+    if (v.paused) v.play().catch(e => { console.error('Ending could not start', e); end(); });
+    this.endTimer = setTimeout(end, (v.duration - from) * 1000 + 5000); // never leave the portal open
+  }
+  stop() { clearTimeout(this.endTimer); this.closing = null; this.video.onended = null; this.video.loop = true; this.sound?.stop(); this.video.pause(); this.video.currentTime = 0; if (this.frameCb) this.video.cancelVideoFrameCallback(this.frameCb); }
   dispose() { this.stop(); this.sound?.ctx?.close(); URL.revokeObjectURL(this.video.src); this.video.removeAttribute('src'); this.video.load(); }
   // Safety net: if the picture stops advancing for over a second, start it again at normal speed.
   tick(dt) {
     const v = this.video;
+    // Save the closing scene for the end of the test: loop just before it.
+    if (!this.closing && this.endingAt > 0 && v.currentTime >= this.endingAt && !v.seeking) v.currentTime = 0;
     this.sound?.follow(v.currentTime);
     if (v.currentTime !== this.seen) { this.seen = v.currentTime; this.stuck = 0; return; }
     if ((this.stuck += dt) < 1.2) return;

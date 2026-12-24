@@ -1,6 +1,6 @@
 # Assiplan2
 
-Internet speed test for Linux, Windows and Android. While it runs, a video plays in a portal inside the gauge: 1× at 100 Mbps down and 1× at 30 Mbps up, sound included. Above that it speeds up more gently (2.4× at 500 Mbps down) and the sound keeps its pitch. The portal shuts when the test ends.
+Internet speed test for Linux, Windows and Android. While it runs, a video plays in a portal inside the gauge: 1× at 100 Mbps down and 1× at 30 Mbps up, sound included. Above that it speeds up more gently (3× at 450 Mbps down) and the sound keeps its pitch. The portal shuts when the test ends.
 
 ## Use your own clip
 Open **Clip**, choose a video file from the device. The app cuts out the vehicle and driver on the device (nothing is uploaded) and remembers the result. A clip should be a file you have the right to use, such as one from its owner. Without one, the built-in half Golf plays. **Remove the background** switches between the cut-out vehicle and the full picture.

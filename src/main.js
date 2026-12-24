@@ -13,10 +13,10 @@ const fmt = v => v >= 100 ? Math.round(v).toString() : v.toFixed(1);
 
 /* ---------- gauge loop ---------- */
 const canvas = $('gauge'), ctx = canvas.getContext('2d');
-let clip = null, worker = null, phase = 'idle', playing = false;
+let clip = null, worker = null, phase = 'idle', playing = false, ending = false;
 let target = 0, shown = 0, open = 0, spin = 0, prev = 0, wake = null;
-// Proportional up to 1×, then a gentler curve: five times the 1× speed (500 Mbps down) plays at 2.4×.
-const CURVE = Math.log(2.4) / Math.log(5);
+// Proportional up to 1×, then a gentler curve: 4.5 times the 1× speed (450 Mbps down) plays at 3×.
+const CURVE = Math.log(3) / Math.log(4.5);
 const rate = () => { const x = ONE_X[phase] ? shown / ONE_X[phase] : 0; return x > 1 ? x ** CURVE : x; };
 
 function frame(now) {
@@ -24,7 +24,7 @@ function frame(now) {
   shown += (target - shown) * (1 - Math.exp(-dt * 6));
   if (target === 0 && shown < 0.05) shown = 0;
   open += ((playing ? 1 : 0) - open) * (1 - Math.exp(-dt * (playing ? 5 : 14)));
-  if (playing) { const r = rate(); clip.setRate(r); clip.tick(dt); spin += dt * Math.min(2.5, 0.08 + r * 0.35); $('rate').textContent = `${r.toFixed(1)}×`; }
+  if (playing) { const r = ending ? 1 : rate(); clip.setRate(r); clip.tick(dt); spin += dt * Math.min(2.5, 0.08 + r * 0.35); $('rate').textContent = ending ? '' : `${r.toFixed(1)}×`; }
   const box = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
   const W = Math.round(box.width * d), H = Math.round(box.height * d);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -41,15 +41,21 @@ function setPhase(p) {
   $('phase').style.color = COLORS[p];
   if (ONE_X[p] && !playing) { playing = true; clip.start(); }
 }
-function finish(message) {
-  worker?.terminate(); worker = null;
+function closePortal() {
   if (playing) { playing = false; clip.stop(); }
+  ending = false; $('openClip').disabled = false;
+}
+function finish(message, completed) {
+  worker?.terminate(); worker = null;
+  if (completed && playing && clip.endingAt != null) { ending = true; clip.playEnding(closePortal); }
+  else closePortal();
   target = 0; phase = 'idle';
   wake?.release().catch(() => {}); wake = null;
   $('rate').textContent = ''; $('phase').textContent = message; $('phase').style.color = '';
-  $('go').textContent = 'Test again'; $('openClip').disabled = false;
+  $('go').textContent = 'Test again';
 }
 function start() {
+  closePortal();
   for (const id of ['ping', 'jitter', 'down', 'up']) $(id).textContent = '–';
   $('go').textContent = 'Stop'; $('openClip').disabled = true;
   navigator.wakeLock?.request('screen').then(w => worker ? wake = w : w.release()).catch(() => {});
@@ -73,7 +79,7 @@ function start() {
     else if (m.type === 'error') { finish(`Test stopped: ${m.message}`); $('num').textContent = '0.0'; }
     else if (m.type === 'done') {
       $('up').textContent = fmt(m.up);
-      finish(`Done, using ${Math.round(m.bytes / 1e6)} MB of data`);
+      finish(`Done, using ${Math.round(m.bytes / 1e6)} MB of data`, true);
       $('num').textContent = fmt(m.down);
       const log = readLog(); log.unshift({ at: Date.now(), ping: m.ping, down: m.down, up: m.up });
       localStorage.setItem('log', JSON.stringify(log.slice(0, 50)));
@@ -107,7 +113,8 @@ async function use(record) {
   const next = record ? await new VideoClip(record).ready() : await builtInClip(builtInCut());
   clip?.dispose(); clip = next; $('go').disabled = false;
   $('clipName').textContent = record ? record.name : BUILT_IN;
-  $('reset').hidden = !record;
+  $('reset').hidden = $('endRow').hidden = !record;
+  $('ending').value = record?.ending || 0;
   showCut();
 }
 const busy = on => { $('pick').disabled = $('reset').disabled = $('cut').disabled = on; $('prog').hidden = !on; $('closeClip').textContent = on ? 'Cancel' : 'Close'; };
@@ -125,7 +132,7 @@ async function importClip(blob, name, useCutout) {
       cutout = await makeCutout(v, p => { $('prog').value = p; }, () => mine !== job);
       if (!cutout) return;
     }
-    const record = { blob, name, useCutout, cutout };
+    const old = clip?.record, record = { blob, name, useCutout, cutout, ending: old?.blob === blob ? old.ending : 0 };
     await saveClip(record); await use(record);
     $('clipMsg').textContent = !cutout ? 'Ready.' : cutout.found
       ? `Ready. Vehicle found in ${Math.round(cutout.found / cutout.count * 100)}% of the clip; the rest shows the full picture.`
@@ -146,6 +153,13 @@ $('cut').onchange = async () => {
   }
   if ($('cut').checked && !r.cutout) return importClip(r.blob, r.name, true);
   r.useCutout = $('cut').checked; await saveClip(r);
+};
+$('ending').onchange = async () => {
+  const r = clip?.record; if (!r || r.builtIn) return;
+  const max = isFinite(clip.video.duration) ? clip.video.duration : 0;
+  r.ending = Math.min(max, Math.max(0, +$('ending').value || 0));
+  $('ending').value = +r.ending.toFixed(1);
+  await saveClip(r);
 };
 $('clipDlg').onclose = () => { if (!$('prog').hidden) { job++; busy(false); if (clip) showCut(); } };
 $('closeClip').onclick = () => $('clipDlg').close();
